@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Carでﾓｰ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --arcade-bg: #111827;
+    --panel-bg: #1e293b;
+    --panel-border: #334155;
+    --accent-yellow: #facc15;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --accent-blue: #38bdf8;
+    --moo-pink: #f472b6;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: #0b0f19;
+    color: #f8fafc;
+    font-family: 'M PLUS Rounded 1c', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .font-digital {
+    font-family: 'Orbitron', monospace;
+  }
+
+  /* Retro-modern arcade bezel */
+  #game-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #0f172a;
+    overflow: hidden;
+  }
+
+  /* Top Canvas Viewport */
+  #viewport-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 220px;
+    width: 100%;
+    overflow: hidden;
+    background: #38bdf8;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Arcade Scanline subtle overlay */
+  .scanlines {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%,
+      rgba(0, 0, 0, 0.08) 50%
+    );
+    background-size: 100% 4px;
+    z-index: 5;
+  }
+
+  /* HUD Overlays */
+  .hud-card {
+    background: rgba(15, 23, 42, 0.82);
+    border: 2px solid rgba(148, 163, 184, 0.45);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
+    backdrop-filter: blur(4px);
+    border-radius: 12px;
+  }
+
+  /* Speed limit sign */
+  .limit-sign {
+    width: 58px;
+    height: 58px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 7px solid #dc2626;
+    color: #0f172a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    line-height: 1;
+  }
+
+  .limit-sign.warning {
+    animation: pulse-warn 0.35s infinite alternate;
+  }
+
+  @keyframes pulse-warn {
+    from { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8); }
+    to { transform: scale(1.1); box-shadow: 0 0 18px 6px rgba(239, 68, 68, 0.95); }
+  }
+
+  /* Stop line Zoom Gauge */
+  #stop-gauge-wrap {
+    transition: opacity 0.25s, transform 0.25s;
+  }
+
+  /* Dashboard bottom area */
+  #dashboard {
+    flex: 0 0 auto;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border-top: 4px solid #475569;
+    box-shadow: 0 -8px 24px rgba(0,0,0,0.6);
+    padding: 8px 10px 10px;
+    z-index: 20;
+  }
+
+  /* Arcade tactile buttons */
+  .arc-btn {
+    border-radius: 12px;
+    font-weight: 900;
+    border-bottom-width: 4px;
+    transition: transform 0.08s ease, filter 0.1s ease, border-bottom-width 0.08s ease;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .arc-btn:active, .arc-btn.pressed {
+    transform: translateY(3px);
+    border-bottom-width: 1px;
+    filter: brightness(1.15);
+  }
+
+  .btn-moo {
+    background: linear-gradient(180deg, #f472b6 0%, #db2777 100%);
+    border-color: #9d174d;
+    color: #fff;
+    text-shadow: 0 2px 0 #831843;
+    box-shadow: 0 4px 14px rgba(236, 72, 153, 0.45);
+  }
+
+  .btn-accel {
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    border-color: #14532d;
+    color: #052e16;
+  }
+
+  .btn-neutral {
+    background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%);
+    border-color: #334155;
+    color: #0f172a;
+  }
+
+  .btn-brake {
+    background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+    border-color: #78350f;
+    color: #451a03;
+  }
+
+  .btn-eb {
+    background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+    border-color: #7f1d1d;
+    color: #fff;
+  }
+
+  /* Notch LEDs */
+  .notch-led {
+    font-size: 10px;
+    line-height: 1;
+    padding: 4px 2px;
+    border-radius: 5px;
+    font-weight: 900;
+    text-align: center;
+    background: #0f172a;
+    color: #475569;
+    border: 1px solid #334155;
+    transition: all 0.1s;
+  }
+  .notch-led.active-eb { background: #dc2626; color: #fff; border-color: #fca5a5; box-shadow: 0 0 8px #ef4444; }
+  .notch-led.active-b  { background: #f59e0b; color: #111; border-color: #fde68a; box-shadow: 0 0 8px #f59e0b; }
+  .notch-led.active-n  { background: #38bdf8; color: #082f49; border-color: #bae6fd; box-shadow: 0 0 8px #38bdf8; }
+  .notch-led.active-a  { background: #22c55e; color: #052e16; border-color: #bbf7d0; box-shadow: 0 0 8px #22c55e; }
+
+  /* Floating judgment text */
+  @keyframes pop-float {
+    0% { opacity: 0; transform: translate(-50%, 15px) scale(0.6); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+    30% { transform: translate(-50%, -6px) scale(1); }
+    85% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -35px) scale(0.95); }
+  }
+  .floating-msg {
+    animation: pop-float 1.6s ease-out forwards;
+    text-shadow: 0 3px 0 #000, 0 0 12px rgba(0,0,0,0.8);
+  }
+
+  /* Blinking warning banner */
+  @keyframes blink-fast {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+  .blink-warn {
+    animation: blink-fast 0.4s infinite;
+  }
+
+  /* Cow pattern accent */
+  .cow-pattern {
+    background-color: #ffffff;
+    background-image:
+      radial-gradient(ellipse at 20% 30%, #1e293b 0 18%, transparent 19%),
+      radial-gradient(ellipse at 75% 20%, #1e293b 0 14%, transparent 15%),
+      radial-gradient(ellipse at 55% 75%, #1e293b 0 22%, transparent 23%),
+      radial-gradient(ellipse at 10% 85%, #1e293b 0 12%, transparent 13%);
+  }
+
+  @media (max-width: 640px) {
+    .limit-sign {
+      width: 48px;
+      height: 48px;
+      border-width: 5px;
+    }
+    #dashboard {
+      padding: 6px 6px 8px;
+    }
+    .notch-led {
+      font-size: 9px;
+      padding: 3px 1px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-shell">
+  <!-- Viewport (Pseudo-3D Road Canvas + HUD) -->
+  <div id="viewport-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div class="scanlines"></div>
+
+    <!-- Top HUD Bar -->
+    <div class="pointer-events-none absolute top-0 left-0 right-0 p-2 sm:p-3 flex items-start justify-between gap-2 z-10">
+      <!-- Left: Next Stop & Distance -->
+      <div class="hud-card px-2.5 py-1.5 sm:px-3.5 sm:py-2 min-w-[140px] sm:min-w-[200px]">
+        <div class="flex items-center gap-1.5">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse"></span>
+          <span id="hud-next-name" class="text-xs sm:text-sm font-black text-yellow-300 truncate max-w-[120px] sm:max-w-[170px]">次の停車: 駅前</span>
+        </div>
+        <div class="flex items-baseline justify-between mt-0.5">
+          <span class="text-[10px] sm:text-xs text-slate-300 font-bold">あと</span>
+          <span id="hud-dist" class="font-digital text-lg sm:text-2xl font-black text-white tracking-wider">400.0<span class="text-xs ml-0.5 text-slate-300">m</span></span>
+        </div>
+        <div class="flex items-center justify-between text-[10px] sm:text-xs border-t border-slate-600/60 mt-1 pt-1">
+          <span class="text-sky-300 font-bold">定刻</span>
+          <span id="hud-timer" class="font-digital font-bold text-white">00:35.0</span>
+        </div>
+      </div>
+
+      <!-- Center: Traffic Light Indicator & Limit Sign -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Speed Limit -->
+        <div id="hud-limit-sign" class="limit-sign">
+          <span class="text-[8px] sm:text-[9px] font-black text-red-600 -mb-0.5">制限</span>
+          <span id="hud-limit-val" class="font-digital text-lg sm:text-2xl font-black">50</span>
+        </div>
+
+        <!-- Upcoming Signal HUD -->
+        <div id="hud-signal-box" class="hidden hud-card px-2 py-1.5 flex items-center gap-1.5">
+          <div id="sig-red" class="w-4 h-4 rounded-full bg-red-950 border border-red-700"></div>
+          <div id="sig-yel" class="w-4 h-4 rounded-full bg-yellow-950 border border-yellow-700"></div>
+          <div id="sig-grn" class="w-4 h-4 rounded-full bg-green-950 border border-green-700"></div>
+          <span id="sig-dist" class="font-digital text-[11px] font-bold text-slate-200 ml-0.5">120m</span>
+        </div>
+      </div>
+
+      <!-- Right: HP (持ち点) & Score & Mute -->
+      <div class="flex items-start gap-1.5 sm:gap-2">
+        <div class="hud-card px-2.5 py-1.5 sm:px-3 sm:py-2 min-w-[100px] sm:min-w-[140px]">
+          <div class="flex items-center justify-between text-[10px] sm:text-xs font-bold">
+            <span class="text-emerald-300">持ち点</span>
+            <span id="hud-hp" class="font-digital text-sm sm:text-base font-black text-white">100</span>
+          </div>
+          <div class="w-full h-2 sm:h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600 mt-1">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-red-500 via-yellow-400 to-emerald-400 transition-all duration-200" style="width: 100%;"></div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] sm:text-xs font-bold mt-1">
+            <span class="text-pink-300">SCORE</span>
+            <span id="hud-score" class="font-digital text-xs sm:text-sm text-yellow-300">0</span>
+          </div>
+        </div>
+
+        <button id="btn-mute" class="pointer-events-auto hud-card p-2 text-lg sm:text-xl text-white hover:bg-slate-700/80 transition" title="音ON/OFF">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Warning Banner -->
+    <div id="hud-warning" class="pointer-events-none hidden absolute top-20 sm:top-24 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-full bg-red-600/95 border-2 border-yellow-300 text-white font-black text-xs sm:text-sm shadow-lg blink-warn">
+      ⚠️ 速度超過！減速してください！
+    </div>
+
+    <!-- Cow Hint Banner -->
+    <div id="hud-cow-hint" class="pointer-events-none hidden absolute top-20 sm:top-24 right-3 z-10 px-3 py-1 rounded-full bg-pink-600/95 border-2 border-white text-white font-black text-xs sm:text-sm shadow-lg animate-bounce">
+      🐄 ﾓｰ注意！クラクション！
+    </div>
+
+    <!-- Stop Line Precision Zoom Gauge (shown within 35m) -->
+    <div id="stop-gauge-wrap" class="pointer-events-none hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-[86%] max-w-[460px] hud-card px-3 py-2">
+      <div class="flex items-center justify-between text-xs font-black mb-1">
+        <span class="text-yellow-300">🛑 停止位置ガイド</span>
+        <span id="stop-gauge-val" class="font-digital text-white text-sm">20.0m</span>
+      </div>
+      <div class="relative h-5 bg-slate-900 rounded-full border-2 border-slate-500 overflow-hidden">
+        <!-- Excellent zone center -->
+        <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[10%] bg-emerald-500/40 border-x border-emerald-400"></div>
+        <div class="absolute top-0 bottom-0 left-1/2 -translate-x-0.5 w-1 bg-yellow-300 z-10"></div>
+        <!-- Car marker -->
+        <div id="stop-gauge-marker" class="absolute top-0 bottom-0 w-3 bg-white border-2 border-sky-500 rounded-full shadow transition-none" style="left: 0%;"></div>
+      </div>
+      <div class="flex justify-between text-[9px] font-bold text-slate-400 mt-0.5 px-1">
+        <span>手前 -30m</span>
+        <span class="text-emerald-300">0.0m ピタリ！</span>
+        <span>オーバー +5m</span>
+      </div>
+    </div>
+
+    <!-- Floating Feedback Messages Container -->
+    <div id="floating-layer" class="pointer-events-none absolute inset-0 z-20 overflow-hidden"></div>
+
+    <!-- TITLE / COURSE SELECT OVERLAY -->
+    <div id="overlay-title" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+      <div class="w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border-4 border-yellow-400 bg-slate-900">
+        <!-- Header with cow pattern -->
+        <div class="cow-pattern p-5 sm:p-6 text-center relative border-b-4 border-yellow-400">
+          <div class="inline-block bg-slate-900/90 px-5 py-2.5 rounded-2xl border-2 border-white shadow-xl">
+            <div class="text-xs sm:text-sm font-black text-pink-400 tracking-widest">電車でGO! 風ドライブゲーム</div>
+            <h1 class="text-4xl sm:text-5xl font-black text-yellow-300 tracking-tight drop-shadow">
+              Carで<span class="text-pink-400">ﾓｰ</span>
+            </h1>
+          </div>
+          <div class="mt-2 inline-block bg-slate-900/80 text-white text-[11px] font-bold px-3 py-1 rounded-full">
+            🐄 制限速度・定刻・停止位置0.0m・牛にﾓｰ！
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-3">
+          <div class="text-center text-xs sm:text-sm font-bold text-slate-300">
+            走行コースをえらんで出発！
+          </div>
+
+          <!-- Stage 1 -->
+          <button id="btn-start-stage1" class="w-full text-left p-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 border-2 border-sky-300 shadow-lg transition transform hover:scale-[1.01] active:scale-[0.99]">
+            <div class="flex items-center justify-between">
+              <span class="text-base sm:text-lg font-black text-white">1. 駅前サンシャイン通り</span>
+              <span class="text-xs font-black bg-yellow-400 text-slate-900 px-2 py-0.5 rounded-full">初級</span>
+            </div>
+            <div class="text-xs text-sky-100 mt-1 flex flex-wrap gap-x-3">
+              <span>距離: 約1,200m</span>
+              <span>停車駅: 3ヶ所</span>
+              <span>信号・街並みコース</span>
+            </div>
+          </button>
+
+          <!-- Stage 2 -->
+          <button id="btn-start-stage2" class="w-full text-left p-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600 border-2 border-emerald-300 shadow-lg transition transform hover:scale-[1.01] active:scale-[0.99]">
+            <div class="flex items-center justify-between">
+              <span class="text-base sm:text-lg font-black text-white">2. 牧場カントリーロード</span>
+              <span class="text-xs font-black bg-pink-400 text-slate-900 px-2 py-0.5 rounded-full">中級</span>
+            </div>
+            <div class="text-xs text-emerald-100 mt-1 flex flex-wrap gap-x-3">
+              <span>距離: 約1,600m</span>
+              <span>停車駅: 4ヶ所</span>
+              <span>牛いっぱい！ﾓｰ放題！</span>
+            </div>
+          </button>
+
+          <!-- Mini controls guide -->
+          <div class="bg-slate-800/80 rounded-xl p-2.5 text-[11px] text-slate-300 border border-slate-700 grid grid-cols-2 gap-1.5">
+            <div><span class="text-emerald-400 font-black">W / ↑</span> アクセル強化</div>
+            <div><span class="text-amber-400 font-black">S / ↓</span> ブレーキ強化</div>
+            <div><span class="text-sky-400 font-black">A / ←</span> ニュートラル(N)</div>
+            <div><span class="text-pink-400 font-black">Space / H</span> ﾓｰ！(警笛)</div>
+            <div class="col-span-2 text-center"><span class="text-red-400 font-black">X</span> 非常ブレーキ(EB) ※画面ボタン操作もOK!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT OVERLAY -->
+    <div id="overlay-result" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+      <div class="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border-4 border-yellow-400 bg-slate-900 p-5 text-center space-y-4">
+        <div id="res-subtitle" class="text-sm font-black text-pink-400">お疲れさまでした！</div>
+        <h2 id="res-title" class="text-3xl font-black text-yellow-300">運行完了！</h2>
+
+        <div class="flex items-center justify-center gap-4 bg-slate-800/90 rounded-2xl p-4 border border-slate-600">
+          <div>
+            <div class="text-xs font-bold text-slate-400">総合ランク</div>
+            <div id="res-rank" class="font-digital text-5xl font-black text-yellow-300 drop-shadow">S</div>
+          </div>
+          <div class="text-left space-y-1 text-sm">
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400 font-bold">スコア</span>
+              <span id="res-score" class="font-digital font-black text-white">0</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400 font-bold">残り持ち点</span>
+              <span id="res-hp" class="font-digital font-black text-emerald-400">100</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400 font-bold">牛ﾓｰ!回数</span>
+              <span id="res-cows" class="font-digital font-black text-pink-400">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="res-stops" class="text-xs text-left bg-slate-800/60 rounded-xl p-3 border border-slate-700 space-y-1 max-h-32 overflow-y-auto">
+          <!-- filled dynamically -->
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button id="btn-retry" class="arc-btn btn-accel py-3 text-base">もう一度走る</button>
+          <button id="btn-back-title" class="arc-btn btn-neutral py-3 text-base">コース選択</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM DASHBOARD (Densha de Go! Style) -->
+  <div id="dashboard">
+    <div class="max-w-5xl mx-auto grid grid-cols-12 gap-2 sm:gap-3 items-center">
+
+      <!-- Left: Notch Indicator + Controls (Brake / N / Accel) -->
+      <div class="col-span-5 sm:col-span-5 flex flex-col gap-1.5">
+        <!-- Notch LED strip -->
+        <div id="notch-strip" class="grid grid-cols-10 gap-0.5 sm:gap-1">
+          <div class="notch-led" data-notch="-5">EB</div>
+          <div class="notch-led" data-notch="-4">B4</div>
+          <div class="notch-led" data-notch="-3">B3</div>
+          <div class="notch-led" data-notch="-2">B2</div>
+          <div class="notch-led" data-notch="-1">B1</div>
+          <div class="notch-led" data-notch="0">N</div>
+          <div class="notch-led" data-notch="1">A1</div>
+          <div class="notch-led" data-notch="2">A2</div>
+          <div class="notch-led" data-notch="3">A3</div>
+          <div class="notch-led" data-notch="4">A4</div>
+        </div>
+
+        <!-- Tactile Control Buttons -->
+        <div class="grid grid-cols-4 gap-1 sm:gap-2">
+          <button id="btn-eb" class="arc-btn btn-eb py-2 sm:py-2.5 text-xs sm:text-sm">EB</button>
+          <button id="btn-brake" class="arc-btn btn-brake py-2 sm:py-2.5 text-xs sm:text-sm">ブレーキ<br class="sm:hidden">(-)</button>
+          <button id="btn-neutral" class="arc-btn btn-neutral py-2 sm:py-2.5 text-xs sm:text-sm">N<br class="sm:hidden">解除</button>
+          <button id="btn-accel" class="arc-btn btn-accel py-2 sm:py-2.5 text-xs sm:text-sm">アクセル<br class="sm:hidden">(+)</button>
+        </div>
+      </div>
+
+      <!-- Center: Speedometer & Steering Wheel -->
+      <div class="col-span-4 sm:col-span-4 flex items-center justify-center gap-2 sm:gap-4 bg-slate-900/90 rounded-2xl border-2 border-slate-600 px-2 py-1.5 shadow-inner">
+        <!-- Mini steering wheel SVG -->
+        <div id="steering-wheel" class="hidden sm:flex items-center justify-center w-14 h-14 transition-transform duration-100">
+          <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#475569" stroke-width="11"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="14 6"/>
+            <line x1="50" y1="50" x2="50" y2="90" stroke="#334155" stroke-width="10"/>
+            <line x1="12" y1="45" x2="88" y2="45" stroke="#334155" stroke-width="10"/>
+            <circle cx="50" cy="50" r="14" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+            <text x="50" y="54" font-size="11" fill="#facc15" text-anchor="middle" font-weight="900">ﾓｰ</text>
+          </svg>
+        </div>
+
+        <div class="text-center">
+          <div class="text-[9px] sm:text-[10px] font-bold text-slate-400 tracking-widest">SPEED</div>
+          <div class="flex items-baseline justify-center">
+            <span id="dash-speed" class="font-digital text-2xl sm:text-4xl font-black text-emerald-400 leading-none">0</span>
+            <span class="text-[10px] sm:text-xs font-bold text-slate-300 ml-1">km/h</span>
+          </div>
+          <div id="dash-notch-label" class="text-[10px] sm:text-xs font-black text-sky-300 mt-0.5">ニュートラル [N]</div>
+        </div>
+      </div>
+
+      <!-- Right: Big MOO Horn Button -->
+      <div class="col-span-3 sm:col-span-3 flex items-stretch h-full">
+        <button id="btn-moo" class="arc-btn btn-moo w-full h-full min-h-[58px] sm:min-h-[68px] text-sm sm:text-lg flex-col leading-tight">
+          <span class="text-lg sm:text-2xl">🐄</span>
+          <span>ﾓｰ！<span class="hidden sm:inline text-xs font-bold block">(クラクション)</span></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. WEB AUDIO SYNTHESIZER (No external audio files)
+     ========================================================= */
+  const SoundEngine = {
+    ctx: null,
+    muted: false,
+    engineOsc: null,
+    engineGain: null,
+    engineFilter: null,
+    lastWarnTime: 0,
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+
+      // Continuous engine hum
+      this.engineOsc = this.ctx.createOscillator();
+      this.engineOsc.type = 'sawtooth';
+      this.engineOsc.frequency.value = 48;
+
+      this.engineFilter = this.ctx.createBiquadFilter();
+      this.engineFilter.type = 'lowpass';
+      this.engineFilter.frequency.value = 180;
+
+      this.engineGain = this.ctx.createGain();
+      this.engineGain.gain.value = 0.0;
+
+      this.engineOsc.connect(this.engineFilter);
+      this.engineFilter.connect(this.engineGain);
+      this.engineGain.connect(this.ctx.destination);
+      this.engineOsc.start();
+    },
+
+    setMuted(m) {
+      this.muted = m;
+      if (this.engineGain && this.ctx) {
+        this.engineGain.gain.setTargetAtTime(m ? 0 : 0.03, this.ctx.currentTime, 0.05);
+      }
+    },
+
+    updateEngine(speedKmh, notch, active) {
+      if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+      const now = this.ctx.currentTime;
+      if (this.muted || !active) {
+        this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+        return;
+      }
+      const baseFreq = 46 + speedKmh * 1.45 + (notch > 0 ? notch * 6 : 0);
+      this.engineOsc.frequency.setTargetAtTime(Math.min(baseFreq, 220), now, 0.06);
+      this.engineFilter.frequency.setTargetAtTime(140 + speedKmh * 6, now, 0.06);
+      const targetVol = 0.02 + Math.min(speedKmh / 100, 1) * 0.045;
+      this.engineGain.gain.setTargetAtTime(targetVol, now, 0.08);
+    },
+
+    playNotchClick(isEB = false) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isEB ? 'square' : 'triangle';
+      osc.frequency.setValueAtTime(isEB ? 220 : 520, now);
+      osc.frequency.exponentialRampToValueAtTime(isEB ? 90 : 180, now + 0.05);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    },
+
+    playBrakeHiss() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.14);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(now);
+    },
+
+    // Funny synthesized Cow "MOOOOO!" horn
+    playMooHorn() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+
+      osc1.frequency.setValueAtTime(145, now);
+      osc1.frequency.linearRampToValueAtTime(175, now + 0.15);
+      osc1.frequency.linearRampToValueAtTime(128, now + 0.65);
+
+      osc2.frequency.setValueAtTime(290, now);
+      osc2.frequency.linearRampToValueAtTime(340, now + 0.18);
+      osc2.frequency.linearRampToValueAtTime(250, now + 0.65);
+
+      filter.type = 'bandpass';
+      filter.Q.value = 3.2;
+      filter.frequency.setValueAtTime(380, now);
+      filter.frequency.linearRampToValueAtTime(680, now + 0.18);
+      filter.frequency.linearRampToValueAtTime(320, now + 0.65);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+      gain.gain.setValueAtTime(0.16, now + 0.42);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 0.75);
+      osc2.stop(now + 0.75);
+    },
+
+    playWarningBeep() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (now - this.lastWarnTime < 0.55) return;
+      this.lastWarnTime = now;
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(880, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    },
+
+    playSuccessChime() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + idx * 0.09;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    },
+
+    playCowBonus() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.setValueAtTime(990, now + 0.08);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    },
+
+    playPenalty() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(120, now + 0.25);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+  };
+
+  /* =========================================================
+     2. COURSE / STAGE DEFINITIONS
+     ========================================================= */
+  const STAGES = [
+    {
+      id: 1,
+      name: '駅前サンシャイン通り',
+      theme: 'city',
+      totalDist: 1200,
+      skyTop: '#2563eb',
+      skyBot: '#bae6fd',
+      groundA: '#4ade80',
+      groundB: '#22c55e',
+      stops: [
+        { dist: 400, name: '商店街前', targetTime: 38 },
+        { dist: 800, name: '市役所前', targetTime: 36 },
+        { dist: 1200, name: '終点・サンシャイン駅', targetTime: 38 }
+      ],
+      speedLimits: [
+        { dist: 0, limit: 50 },
+        { dist: 430, limit: 60 },
+        { dist: 830, limit: 40 }
+      ],
+      signals: [
+        { dist: 250, cycleOffset: 2.0 },
+        { dist: 650, cycleOffset: 8.5 },
+        { dist: 1020, cycleOffset: 4.0 }
+      ],
+      cows: [
+        { dist: 150, side: 1, honked: false },
+        { dist: 560, side: -1, honked: false },
+        { dist: 930, side: 1, honked: false }
+      ]
+    },
+    {
+      id: 2,
+      name: '牧場カントリーロード',
+      theme: 'farm',
+      totalDist: 1600,
+      skyTop: '#0284c7',
+      skyBot: '#fef08a',
+      groundA: '#84cc16',
+      groundB: '#65a30d',
+      stops: [
+        { dist: 400, name: 'ひまわり畑前', targetTime: 36 },
+        { dist: 800, name: 'ミルク工房', targetTime: 34 },
+        { dist: 1200, name: '展望台入り口', targetTime: 36 },
+        { dist: 1600, name: '終点・ﾓｰﾓｰ牧場', targetTime: 38 }
+      ],
+      speedLimits: [
+        { dist: 0, limit: 50 },
+        { dist: 260, limit: 60 },
+        { dist: 600, limit: 40 },
+        { dist: 950, limit: 60 },
+        { dist: 1350, limit: 35 }
+      ],
+      signals: [
+        { dist: 520, cycleOffset: 3.0 },
+        { dist: 1050, cycleOffset: 9.0 },
+        { dist: 1440, cycleOffset: 5.0 }
+      ],
+      cows: [
+        { dist: 140, side: -1, honked: false },
+        { dist: 310, side: 1, honked: false },
+        { dist: 660, side: 1, honked: false },
+        { dist: 890, side: -1, honked: false },
+        { dist: 1110, side: 1, honked: false },
+        { dist: 1320, side: -1, honked: false },
+        { dist: 1500, side: 1, honked: false }
+      ]
+    }
+  ];
+
+  /* =========================================================
+     3. GAME STATE & CONSTANTS
+     ========================================================= */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Notch physics table: -5(EB) .. 0(N) .. +4(A4)
+  const NOTCH_LABELS = {
+    '-5': '非常ブレーキ [EB]',
+    '-4': '強ブレーキ [B4]',
+    '-3': 'ブレーキ [B3]',
+    '-2': 'ブレーキ [B2]',
+    '-1': '弱ブレーキ [B1]',
+    '0':  'ニュートラル [N]',
+    '1':  '弱アクセル [A1]',
+    '2':  'アクセル [A2]',
+    '3':  'アクセル [A3]',
+    '4':  'フルアクセル [A4]'
+  };
+
+  // Acceleration in m/s^2
+  const NOTCH_ACCEL = {
+    '-5': -6.8,
+    '-4': -4.2,
+    '-3': -3.0,
+    '-2': -2.0,
+    '-1': -1.0,
+    '0':  -0.18, // rolling resistance
+    '1':   1.2,
+    '2':   2.1,
+    '3':   3.1,
+    '4':   4.3
+  };
+
+  const state = {
+    mode: 'title', // 'title' | 'playing' | 'stopping' | 'result'
+    stage: null,
+    pos: 0,           // meters
+    speed: 0,         // m/s
+    notch: 0,         // -5..4
+    hp: 100,
+    score: 0,
+    stopIndex: 0,
+    stopTimer: 38,    // countdown for current stop
+    speedLimit: 50,
+    speedingAccum: 0,
+    cowBonusCount: 0,
+    stopResults: [],
+    stopPauseTimer: 0,
+    globalTime: 0,
+    hornCooldown: 0,
+    hornWaveTimer: 0,
+    redPassedSet: new Set(),
+    roadObjects: [],
+    steerAngle: 0,
+    lastFrame: 0
+  };
+
+  /* =========================================================
+     4. UI ELEMENT REFERENCES
+     ========================================================= */
+  const el = {
+    overlayTitle: document.getElementById('overlay-title'),
+    overlayResult: document.getElementById('overlay-result'),
+    hudNextName: document.getElementById('hud-next-name'),
+    hudDist: document.getElementById('hud-dist'),
+    hudTimer: document.getElementById('hud-timer'),
+    hudLimitSign: document.getElementById('hud-limit-sign'),
+    hudLimitVal: document.getElementById('hud-limit-val'),
+    hudSignalBox: document.getElementById('hud-signal-box'),
+    sigRed: document.getElementById('sig-red'),
+    sigYel: document.getElementById('sig-yel'),
+    sigGrn: document.getElementById('sig-grn'),
+    sigDist: document.getElementById('sig-dist'),
+    hudHp: document.getElementById('hud-hp'),
+    hudHpBar: document.getElementById('hud-hp-bar'),
+    hudScore: document.getElementById('hud-score'),
+    hudWarning: document.getElementById('hud-warning'),
+    hudCowHint: document.getElementById('hud-cow-hint'),
+    stopGaugeWrap: document.getElementById('stop-gauge-wrap'),
+    stopGaugeVal: document.getElementById('stop-gauge-val'),
+    stopGaugeMarker: document.getElementById('stop-gauge-marker'),
+    floatingLayer: document.getElementById('floating-layer'),
+    dashSpeed: document.getElementById('dash-speed'),
+    dashNotchLabel: document.getElementById('dash-notch-label'),
+    steeringWheel: document.getElementById('steering-wheel'),
+    notchLeds: Array.from(document.querySelectorAll('.notch-led')),
+    btnMute: document.getElementById('btn-mute'),
+    resTitle: document.getElementById('res-title'),
+    resSubtitle: document.getElementById('res-subtitle'),
+    resRank: document.getElementById('res-rank'),
+    resScore: document.getElementById('res-score'),
+    resHp: document.getElementById('res-hp'),
+    resCows: document.getElementById('res-cows'),
+    resStops: document.getElementById('res-stops')
+  };
+
+  /* =========================================================
+     5. HELPER FUNCTIONS
+     ========================================================= */
+  function showFloatingMsg(text, color = '#facc15', yPercent = 42, sizeClass = 'text-2xl sm:text-4xl') {
+    const div = document.createElement('div');
+    div.className = `floating-msg absolute left-1/2 font-black whitespace-nowrap ${sizeClass}`;
+    div.style.top = `${yPercent}%`;
+    div.style.color = color;
+    div.textContent = text;
+    el.floatingLayer.appendChild(div);
+    setTimeout(() => div.remove(), 1650);
+  }
+
+  function resizeCanvas() {
+    const wrap = document.getElementById('viewport-wrap');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    canvas.width = Math.max(1, Math.floor(w * dpr));
+    canvas.height = Math.max(1, Math.floor(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function setNotch(next) {
+    const clamped = Math.max(-5, Math.min(4, next));
+    if (clamped !== state.notch) {
+      if (clamped === -5) {
+        SoundEngine.playNotchClick(true);
+        SoundEngine.playBrakeHiss();
+      } else {
+        SoundEngine.playNotchClick(false);
+        if (clamped < state.notch && clamped <= -3) {
+          SoundEngine.playBrakeHiss();
+        }
+      }
+      state.notch = clamped;
+      updateNotchUI();
+    }
+  }
+
+  function updateNotchUI() {
+    el.dashNotchLabel.textContent = NOTCH_LABELS[String(state.notch)] || 'N';
+    el.notchLeds.forEach(led => {
+      const val = parseInt(led.dataset.notch, 10);
+      led.className = 'notch-led';
+      if (val === state.notch) {
+        if (val === -5) led.classList.add('active-eb');
+        else if (val < 0) led.classList.add('active-b');
+        else if (val === 0) led.classList.add('active-n');
+        else led.classList.add('active-a');
+      }
+    });
+  }
+
+  function getSignalState(sig) {
+    // 14s cycle: 0-8 green, 8-10 yellow, 10-14 red
+    const t = (state.globalTime + sig.cycleOffset) % 14;
+    if (t < 8) return 'green';
+    if (t < 10) return 'yellow';
+    return 'red';
+  }
+
+  function addPenalty(amount, msg) {
+    state.hp = Math.max(0, state.hp - amount);
+    SoundEngine.playPenalty();
+    if (msg) showFloatingMsg(msg, '#f87171', 36, 'text-xl sm:text-3xl');
+    if (state.hp <= 0 && state.mode === 'playing') {
+      finishGame(false);
+    }
+  }
+
+  function triggerMooHorn() {
+    SoundEngine.init();
+    if (state.mode !== 'playing') return;
+    if (state.hornCooldown > 0) return;
+
+    state.hornCooldown = 0.55;
+    state.hornWaveTimer = 0.65;
+    SoundEngine.playMooHorn();
+
+    // Check nearby cows
+    let hitCow = false;
+    for (const cow of state.stage.cows) {
+      if (!cow.honked && cow.dist - state.pos > -12 && cow.dist - state.pos < 95) {
+        cow.honked = true;
+        hitCow = true;
+        state.cowBonusCount++;
+        state.score += 300;
+        state.hp = Math.min(100, state.hp + 3);
+        SoundEngine.playCowBonus();
+        showFloatingMsg('ﾓｰ！ +300点！ 🐄', '#f472b6', 32, 'text-2xl sm:text-4xl');
+        break;
+      }
+    }
+    if (!hitCow) {
+      showFloatingMsg('ﾓｰ！', '#fbcfe8', 48, 'text-xl sm:text-2xl');
+    }
+  }
+
+  /* =========================================================
+     6. STAGE INITIALIZATION
+     ========================================================= */
+  function startStage(stageId) {
+    SoundEngine.init();
+    const base = STAGES.find(s => s.id === stageId) || STAGES[0];
+    // Deep clone mutable arrays
+    state.stage = {
+      ...base,
+      stops: base.stops.map(s => ({ ...s })),
+      speedLimits: base.speedLimits.map(s => ({ ...s })),
+      signals: base.signals.map(s => ({ ...s })),
+      cows: base.cows.map(c => ({ ...c, honked: false }))
+    };
+
+    state.mode = 'playing';
+    state.pos = 0;
+    state.speed = 0;
+    state.notch = 0;
+    state.hp = 100;
+    state.score = 0;
+    state.stopIndex = 0;
+    state.stopTimer = state.stage.stops[0].targetTime;
+    state.speedLimit = state.stage.speedLimits[0].limit;
+    state.speedingAccum = 0;
+    state.cowBonusCount = 0;
+    state.stopResults = [];
+    state.stopPauseTimer = 0;
+    state.redPassedSet.clear();
+    state.steerAngle = 0;
+
+    // Pre-generate roadside scenery objects
+    state.roadObjects = [];
+    const maxDist = state.stage.totalDist + 120;
+    for (let d = 20; d < maxDist; d += 22) {
+      // Utility poles every 44m
+      if (d % 44 < 22) {
+        state.roadObjects.push({ dist: d, side: -1.35, type: 'pole' });
+      }
+      // Trees or buildings
+      if (state.stage.theme === 'city') {
+        state.roadObjects.push({
+          dist: d,
+          side: Math.random() > 0.5 ? -2.2 : -1.9,
+          type: Math.random() > 0.35 ? 'building' : 'tree',
+          color: ['#e2e8f0', '#cbd5e1', '#fef3c7', '#dbeafe'][Math.floor(Math.random() * 4)],
+          h: 1.0 + Math.random() * 0.9
+        });
+        state.roadObjects.push({
+          dist: d + 8,
+          side: Math.random() > 0.5 ? 2.1 : 1.9,
+          type: Math.random() > 0.3 ? 'building' : 'tree',
+          color: ['#f1f5f9', '#fed7aa', '#e0e7ff', '#d1fae5'][Math.floor(Math.random() * 4)],
+          h: 0.9 + Math.random() * 1.1
+        });
+      } else {
+        // Farm theme: trees and occasional barn/fence
+        if (Math.random() > 0.25) {
+          state.roadObjects.push({ dist: d, side: -1.9 - Math.random() * 0.8, type: 'tree' });
+        }
+        if (Math.random() > 0.25) {
+          state.roadObjects.push({ dist: d + 6, side: 1.9 + Math.random() * 0.8, type: 'tree' });
+        }
+      }
+    }
+
+    el.overlayTitle.classList.add('hidden');
+    el.overlayResult.classList.add('hidden');
+    updateNotchUI();
+    showFloatingMsg(`出発進行！ ${state.stage.name}`, '#facc15', 40, 'text-xl sm:text-3xl');
+  }
+
+  /* =========================================================
+     7. STOP EVALUATION & RESULT
+     ========================================================= */
+  function evaluateStop(stop, diffMeters) {
+    const absDiff = Math.abs(diffMeters);
+    let label = '';
+    let pts = 0;
+    let color = '#facc15';
+
+    if (absDiff <= 0.5) {
+      label = 'EXCELLENT! ﾓｰ最高！';
+      pts = 1000;
+      color = '#22c55e';
+    } else if (absDiff <= 1.5) {
+      label = 'GREAT! ピタリ賞！';
+      pts = 700;
+      color = '#38bdf8';
+    } else if (absDiff <= 3.0) {
+      label = 'GOOD! いい感じ！';
+      pts = 450;
+      color = '#facc15';
+    } else if (absDiff <= 5.0) {
+      label = 'OK! 停車完了';
+      pts = 200;
+      color = '#fb923c';
+    } else {
+      label = diffMeters > 0 ? 'オーバーラン！' : '手前すぎ！';
+      pts = 0;
+      color = '#ef4444';
+      addPenalty(15, `停止位置ズレ (-15)`);
+    }
+
+    // Time bonus
+    let timeNote = '';
+    if (Math.abs(state.stopTimer) <= 2.0) {
+      pts += 300;
+      timeNote = '定刻 +300';
+    } else if (state.stopTimer < -2.0) {
+      timeNote = `延着 ${Math.abs(state.stopTimer).toFixed(1)}s`;
+      addPenalty(5);
+    } else {
+      timeNote = `早着 ${state.stopTimer.toFixed(1)}s`;
+    }
+
+    state.score += pts;
+    SoundEngine.playSuccessChime();
+    showFloatingMsg(`${label} (${diffMeters >= 0 ? '+' : ''}${diffMeters.toFixed(1)}m)`, color, 34, 'text-xl sm:text-3xl');
+
+    state.stopResults.push({
+      name: stop.name,
+      diff: diffMeters,
+      label,
+      timeNote
+    });
+
+    state.stopIndex++;
+    if (state.stopIndex >= state.stage.stops.length) {
+      setTimeout(() => finishGame(true), 1400);
+      state.mode = 'stopping';
+      state.stopPauseTimer = 99;
+    } else {
+      state.mode = 'stopping';
+      state.stopPauseTimer = 2.0;
+    }
+  }
+
+  function finishGame(cleared) {
+    state.mode = 'result';
+    SoundEngine.updateEngine(0, 0, false);
+
+    if (cleared) {
+      state.score += state.hp * 15;
+      el.resTitle.textContent = '全区間 運行完了！';
+      el.resSubtitle.textContent = `${state.stage.name} クリア！`;
+      SoundEngine.playSuccessChime();
+    } else {
+      el.resTitle.textContent = '運行打ち切り…';
+      el.resSubtitle.textContent = '持ち点が0になりました';
+    }
+
+    let rank = 'C';
+    if (!cleared) rank = 'C';
+    else if (state.score >= 3800 && state.hp >= 80) rank = 'S';
+    else if (state.score >= 2800) rank = 'A';
+    else if (state.score >= 1600) rank = 'B';
+
+    el.resRank.textContent = rank;
+    el.resScore.textContent = state.score.toLocaleString();
+    el.resHp.textContent = Math.round(state.hp);
+    el.resCows.textContent = `${state.cowBonusCount}回`;
+
+    el.resStops.innerHTML = state.stopResults.length
+      ? state.stopResults.map(r =>
+          `<div class="flex justify-between border-b border-slate-700/70 pb-1">
+             <span class="font-bold text-slate-200">${r.name}</span>
+             <span class="font-digital text-yellow-300">${r.diff >= 0 ? '+' : ''}${r.diff.toFixed(1)}m <span class="text-[10px] text-sky-300">${r.timeNote}</span></span>
+           </div>`
+        ).join('')
+      : '<div class="text-slate-400 text-center">停車記録なし</div>';
+
+    el.overlayResult.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     8. UPDATE LOOP
+     ========================================================= */
+  function update(dt) {
+    state.globalTime += dt;
+    if (state.hornCooldown > 0) state.hornCooldown -= dt;
+    if (state.hornWaveTimer > 0) state.hornWaveTimer -= dt;
+
+    if (state.mode === 'stopping') {
+      state.stopPauseTimer -= dt;
+      SoundEngine.updateEngine(0, 0, true);
+      if (state.stopPauseTimer <= 0 && state.stopIndex < state.stage.stops.length) {
+        state.mode = 'playing';
+        state.stopTimer = state.stage.stops[state.stopIndex].targetTime;
+        showFloatingMsg(`次: ${state.stage.stops[state.stopIndex].name}`, '#38bdf8', 38, 'text-xl sm:text-3xl');
+      }
+      return;
+    }
+
+    if (state.mode !== 'playing') {
+      SoundEngine.updateEngine(0, 0, false);
+      return;
+    }
+
+    // Physics
+    const accel = NOTCH_ACCEL[String(state.notch)] ?? 0;
+    state.speed += accel * dt;
+    if (state.speed < 0) state.speed = 0;
+    const maxSpeedMs = 95 / 3.6;
+    if (state.speed > maxSpeedMs) state.speed = maxSpeedMs;
+
+    state.pos += state.speed * dt;
+    state.stopTimer -= dt;
+
+    const speedKmh = state.speed * 3.6;
+    SoundEngine.updateEngine(speedKmh, state.notch, true);
+
+    // Subtle steering sway
+    state.steerAngle = Math.sin(state.pos * 0.012) * Math.min(18, speedKmh * 0.25);
+
+    // Update speed limit based on distance
+    let curLimit = state.stage.speedLimits[0].limit;
+    for (const sl of state.stage.speedLimits) {
+      if (state.pos >= sl.dist) curLimit = sl.limit;
+    }
+    if (curLimit !== state.speedLimit) {
+      state.speedLimit = curLimit;
+      showFloatingMsg(`制限 ${curLimit} km/h`, '#facc15', 30, 'text-lg sm:text-2xl');
+    }
+
+    // Speeding check
+    const isSpeeding = speedKmh > state.speedLimit + 3;
+    el.hudLimitSign.classList.toggle('warning', isSpeeding);
+    el.hudWarning.classList.toggle('hidden', !isSpeeding);
+    if (isSpeeding) {
+      SoundEngine.playWarningBeep();
+      state.speedingAccum += dt;
+      if (state.speedingAccum >= 1.2) {
+        state.speedingAccum = 0;
+        addPenalty(4, '速度超過 (-4)');
+      }
+    } else {
+      state.speedingAccum = 0;
+    }
+
+    // Traffic light check
+    let upcomingSig = null;
+    for (const sig of state.stage.signals) {
+      const d = sig.dist - state.pos;
+      if (d > -2 && d < 160 && !upcomingSig) {
+        upcomingSig = { sig, dist: d, state: getSignalState(sig) };
+      }
+      if (d < 0 && d > -8 && !state.redPassedSet.has(sig.dist)) {
+        if (getSignalState(sig) === 'red' && speedKmh > 5) {
+          state.redPassedSet.add(sig.dist);
+          addPenalty(20, '信号無視！ (-20)');
+        }
+      }
+    }
+
+    if (upcomingSig) {
+      el.hudSignalBox.classList.remove('hidden');
+      el.sigRed.style.background = upcomingSig.state === 'red' ? '#ef4444' : '#450a0a';
+      el.sigYel.style.background = upcomingSig.state === 'yellow' ? '#facc15' : '#422006';
+      el.sigGrn.style.background = upcomingSig.state === 'green' ? '#22c55e' : '#052e16';
+      el.sigDist.textContent = `${Math.max(0, Math.round(upcomingSig.dist))}m`;
+    } else {
+      el.hudSignalBox.classList.add('hidden');
+    }
+
+    // Cow hint banner
+    const cowNear = state.stage.cows.some(c => !c.honked && (c.dist - state.pos) > 0 && (c.dist - state.pos) < 85);
+    el.hudCowHint.classList.toggle('hidden', !cowNear);
+
+    // Stop line logic
+    const currentStop = state.stage.stops[state.stopIndex];
+    const distToStop = currentStop.dist - state.pos; // positive = before line, negative = overshoot
+
+    if (distToStop <= 35 && distToStop >= -10) {
+      el.stopGaugeWrap.classList.remove('hidden');
+      el.stopGaugeVal.textContent = `${distToStop.toFixed(1)}m`;
+      // Map -30m..+5m -> 0%..100%
+      const pct = Math.max(0, Math.min(100, ((30 - distToStop) / 35) * 100));
+      el.stopGaugeMarker.style.left = `calc(${pct}% - 6px)`;
+    } else {
+      el.stopGaugeWrap.classList.add('hidden');
+    }
+
+    // Trigger stop evaluation if stopped near stop line OR overshot > 8m
+    if (distToStop <= 8 && speedKmh < 0.8 && state.notch <= 0) {
+      evaluateStop(currentStop, -distToStop);
+    } else if (distToStop < -12) {
+      state.speed = 0;
+      evaluateStop(currentStop, -distToStop);
+    }
+
+    // Update HUD text
+    el.hudNextName.textContent = `次の停車: ${currentStop.name}`;
+    el.hudDist.innerHTML = `${Math.max(0, distToStop).toFixed(1)}<span class="text-xs ml-0.5 text-slate-300">m</span>`;
+    const tAbs = Math.abs(state.stopTimer);
+    el.hudTimer.textContent = `${state.stopTimer < 0 ? '-' : ''}${tAbs.toFixed(1)}s`;
+    el.hudTimer.style.color = state.stopTimer < 0 ? '#f87171' : (state.stopTimer < 5 ? '#facc15' : '#ffffff');
+    el.hudLimitVal.textContent = state.speedLimit;
+    el.hudHp.textContent = Math.round(state.hp);
+    el.hudHpBar.style.width = `${Math.max(0, Math.min(100, state.hp))}%`;
+    el.hudScore.textContent = state.score.toLocaleString();
+    el.dashSpeed.textContent = Math.round(speedKmh);
+    el.dashSpeed.style.color = isSpeeding ? '#ef4444' : '#4ade80';
+    el.steeringWheel.style.transform = `rotate(${state.steerAngle}deg)`;
+  }
+
+  /* =========================================================
+     9. PSEUDO-3D ROAD RENDERER
+     ========================================================= */
+  function drawScene() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w === 0 || h === 0) return;
+
+    const horizonY = h * 0.48;
+    const stage = state.stage || STAGES[0];
+
+    // Sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, stage.skyTop);
+    skyGrad.addColorStop(1, stage.skyBot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, horizonY + 2);
+
+    // Clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * w * 0.32 - state.globalTime * 10 - state.pos * 0.08) % (w + 180) + (w + 180)) % (w + 180) - 90;
+      const cy = horizonY * (0.22 + (i % 2) * 0.16);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 42, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 26, cy - 8, 28, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 24, cy + 2, 26, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant mountains
+    ctx.fillStyle = stage.theme === 'city' ? '#64748b' : '#4d7c0f';
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    for (let x = 0; x <= w; x += 60) {
+      const mh = 28 + Math.sin(x * 0.012 + 1) * 18 + Math.cos(x * 0.025) * 10;
+      ctx.lineTo(x, horizonY - mh);
+    }
+    ctx.lineTo(w, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ground stripes (pseudo-3D bands)
+    const strips = 36;
+    const roadBottomW = w * 0.88;
+    const roadTopW = w * 0.06;
+    const camZ = state.pos;
+
+    for (let i = 0; i < strips; i++) {
+      const t0 = i / strips;
+      const t1 = (i + 1) / strips;
+      const y0 = horizonY + Math.pow(t0, 2.0) * (h - horizonY);
+      const y1 = horizonY + Math.pow(t1, 2.0) * (h - horizonY);
+
+      const zDist = 12 / (t0 + 0.06);
+      const stripeIdx = Math.floor((camZ + zDist) / 10);
+      const isAlt = (stripeIdx % 2 === 0);
+
+      // Grass/Ground
+      ctx.fillStyle = isAlt ? stage.groundA : stage.groundB;
+      ctx.fillRect(0, y0, w, y1 - y0 + 1);
+
+      // Asphalt road trapezoid
+      const rw0 = roadTopW + (roadBottomW - roadTopW) * Math.pow(t0, 1.45);
+      const rw1 = roadTopW + (roadBottomW - roadTopW) * Math.pow(t1, 1.45);
+      ctx.fillStyle = isAlt ? '#334155' : '#3f4e63';
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - rw0 / 2, y0);
+      ctx.lineTo(w / 2 + rw0 / 2, y0);
+      ctx.lineTo(w / 2 + rw1 / 2, y1 + 1);
+      ctx.lineTo(w / 2 - rw1 / 2, y1 + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      // Side white lines
+      ctx.fillStyle = '#e2e8f0';
+      const sw0 = Math.max(1, rw0 * 0.025);
+      const sw1 = Math.max(1, rw1 * 0.025);
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - rw0 / 2, y0);
+      ctx.lineTo(w / 2 - rw0 / 2 + sw0, y0);
+      ctx.lineTo(w / 2 - rw1 / 2 + sw1, y1 + 1);
+      ctx.lineTo(w / 2 - rw1 / 2, y1 + 1);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + rw0 / 2 - sw0, y0);
+      ctx.lineTo(w / 2 + rw0 / 2, y0);
+      ctx.lineTo(w / 2 + rw1 / 2, y1 + 1);
+      ctx.lineTo(w / 2 + rw1 / 2 - sw1, y1 + 1);
+      ctx.fill();
+
+      // Dashed center line
+      if (isAlt) {
+        ctx.fillStyle = '#facc15';
+        const cw0 = Math.max(1, rw0 * 0.02);
+        const cw1 = Math.max(1, rw1 * 0.02);
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - cw0 / 2, y0);
+        ctx.lineTo(w / 2 + cw0 / 2, y0);
+        ctx.lineTo(w / 2 + cw1 / 2, y1 + 1);
+        ctx.lineTo(w / 2 - cw1 / 2, y1 + 1);
+        ctx.fill();
+      }
+    }
+
+    // Helper: project relative distance d (meters ahead) to screen coordinates
+    const maxDrawDist = 180;
+    function project(relDist, sideOffset) {
+      const p = Math.max(0.01, Math.min(1, 14 / (relDist + 14)));
+      const y = horizonY + p * (h - horizonY) * 1.02;
+      const roadW = roadTopW + (roadBottomW - roadTopW) * Math.pow(p, 1.15);
+      const x = w / 2 + sideOffset * (roadW * 0.65);
+      return { x, y, scale: p, roadW };
+    }
+
+    // Draw stop lines
+    for (const stop of stage.stops) {
+      const d = stop.dist - state.pos;
+      if (d > 0 && d < maxDrawDist) {
+        const pr = project(d, 0);
+        const lineH = Math.max(3, 18 * pr.scale);
+        // Stop white bar
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(w / 2 - pr.roadW / 2, pr.y - lineH, pr.roadW, lineH);
+        // Checkered accent
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(w / 2 - pr.roadW / 2, pr.y - lineH * 1.6, pr.roadW, Math.max(2, lineH * 0.45));
+      }
+    }
+
+    // Collect drawable objects and sort far -> near
+    const drawList = [];
+
+    for (const obj of state.roadObjects) {
+      const d = obj.dist - state.pos;
+      if (d > 2 && d < maxDrawDist) drawList.push({ ...obj, d });
+    }
+    for (const cow of stage.cows) {
+      const d = cow.dist - state.pos;
+      if (d > 2 && d < maxDrawDist) drawList.push({ type: 'cow', dist: cow.dist, side: cow.side * 1.42, honked: cow.honked, d });
+    }
+    for (const sig of stage.signals) {
+      const d = sig.dist - state.pos;
+      if (d > 2 && d < maxDrawDist) drawList.push({ type: 'signal', dist: sig.dist, side: 1.05, sig, d });
+    }
+
+    drawList.sort((a, b) => b.d - a.d);
+
+    for (const item of drawList) {
+      const pr = project(item.d, item.side);
+      const s = pr.scale;
+
+      if (item.type === 'pole') {
+        const ph = 150 * s;
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(pr.x - 4 * s, pr.y - ph, 8 * s, ph);
+        ctx.fillRect(pr.x - 22 * s, pr.y - ph + 16 * s, 44 * s, 4 * s);
+      } else if (item.type === 'tree') {
+        const th = 90 * s;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(pr.x - 6 * s, pr.y - th * 0.4, 12 * s, th * 0.4);
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y - th * 0.65, 34 * s, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (item.type === 'building') {
+        const bw = 95 * s;
+        const bh = 135 * s * (item.h || 1);
+        ctx.fillStyle = item.color || '#cbd5e1';
+        ctx.fillRect(pr.x - bw / 2, pr.y - bh, bw, bh);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = Math.max(1, 2 * s);
+        ctx.strokeRect(pr.x - bw / 2, pr.y - bh, bw, bh);
+        // Windows
+        ctx.fillStyle = '#38bdf8';
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 2; c++) {
+            ctx.fillRect(
+              pr.x - bw * 0.3 + c * bw * 0.35,
+              pr.y - bh + bh * (0.18 + r * 0.25),
+              bw * 0.22,
+              bh * 0.14
+            );
+          }
+        }
+      } else if (item.type === 'signal') {
+        const ph = 155 * s;
+        const st = getSignalState(item.sig);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(pr.x - 5 * s, pr.y - ph, 10 * s, ph);
+        // Horizontal arm
+        const boxW = 68 * s;
+        const boxH = 26 * s;
+        const boxX = pr.x - boxW * 0.85;
+        const boxY = pr.y - ph;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        const rad = 7 * s;
+        ctx.fillStyle = st === 'green' ? '#22c55e' : '#052e16';
+        ctx.beginPath(); ctx.arc(boxX + boxW * 0.2, boxY + boxH / 2, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = st === 'yellow' ? '#facc15' : '#422006';
+        ctx.beginPath(); ctx.arc(boxX + boxW * 0.5, boxY + boxH / 2, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = st === 'red' ? '#ef4444' : '#450a0a';
+        ctx.beginPath(); ctx.arc(boxX + boxW * 0.8, boxY + boxH / 2, rad, 0, Math.PI * 2); ctx.fill();
+      } else if (item.type === 'cow') {
+        const cw = 64 * s;
+        const ch = 44 * s;
+        // Body
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pr.x - cw / 2, pr.y - ch, cw, ch * 0.72);
+        // Spots
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(pr.x - cw * 0.18, pr.y - ch * 0.65, cw * 0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pr.x + cw * 0.2, pr.y - ch * 0.55, cw * 0.12, 0, Math.PI * 2); ctx.fill();
+        // Legs
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(pr.x - cw * 0.4, pr.y - ch * 0.3, cw * 0.12, ch * 0.3);
+        ctx.fillRect(pr.x + cw * 0.25, pr.y - ch * 0.3, cw * 0.12, ch * 0.3);
+        // Head
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillRect(pr.x - cw * 0.15, pr.y - ch * 0.9, cw * 0.32, ch * 0.32);
+
+        if (s > 0.22 && !item.honked) {
+          ctx.fillStyle = '#f472b6';
+          ctx.font = `900 ${Math.max(10, Math.round(18 * s))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('ﾓｰ!', pr.x, pr.y - ch - 8 * s);
+        }
+      }
+    }
+
+    // Horn soundwave ring effect
+    if (state.hornWaveTimer > 0) {
+      const progress = 1 - state.hornWaveTimer / 0.65;
+      ctx.strokeStyle = `rgba(244, 114, 182, ${1 - progress})`;
+      ctx.lineWidth = 6 * (1 - progress);
+      ctx.beginPath();
+      ctx.arc(w / 2, h * 0.62, 30 + progress * 220, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Car hood / windshield frame at bottom of canvas
+    const hoodH = h * 0.08;
+    const hoodGrad = ctx.createLinearGradient(0, h - hoodH, 0, h);
+    hoodGrad.addColorStop(0, '#334155');
+    hoodGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = hoodGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(w * 0.12, h - hoodH);
+    ctx.lineTo(w * 0.88, h - hoodH);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  /* =========================================================
+     10. MAIN LOOP & EVENT LISTENERS
+     ========================================================= */
+  function loop(ts) {
+    if (!state.lastFrame) state.lastFrame = ts;
+    const dt = Math.min(0.05, (ts - state.lastFrame) / 1000);
+    state.lastFrame = ts;
+
+    update(dt);
+    drawScene();
+    requestAnimationFrame(loop);
+  }
+
+  // Buttons
+  document.getElementById('btn-start-stage1').addEventListener('click', () => startStage(1));
+  document.getElementById('btn-start-stage2').addEventListener('click', () => startStage(2));
+  document.getElementById('btn-retry').addEventListener('click', () => startStage(state.stage ? state.stage.id : 1));
+  document.getElementById('btn-back-title').addEventListener('click', () => {
+    state.mode = 'title';
+    el.overlayResult.classList.add('hidden');
+    el.overlayTitle.classList.remove('hidden');
+  });
+
+  document.getElementById('btn-eb').addEventListener('click', () => { SoundEngine.init(); setNotch(-5); });
+  document.getElementById('btn-brake').addEventListener('click', () => { SoundEngine.init(); setNotch(state.notch - 1); });
+  document.getElementById('btn-neutral').addEventListener('click', () => { SoundEngine.init(); setNotch(0); });
+  document.getElementById('btn-accel').addEventListener('click', () => { SoundEngine.init(); setNotch(state.notch + 1); });
+  document.getElementById('btn-moo').addEventListener('click', triggerMooHorn);
+
+  el.btnMute.addEventListener('click', () => {
+    SoundEngine.init();
+    const next = !SoundEngine.muted;
+    SoundEngine.setMuted(next);
+    el.btnMute.textContent = next ? '🔇' : '🔊';
+  });
+
+  // Keyboard controls
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+      e.preventDefault();
+    }
+    SoundEngine.init();
+    if (state.mode !== 'playing') return;
+
+    const k = e.key.toLowerCase();
+    if (k === 'w' || e.key === 'ArrowUp') setNotch(state.notch + 1);
+    else if (k === 's' || e.key === 'ArrowDown') setNotch(state.notch - 1);
+    else if (k === 'a' || e.key === 'ArrowLeft') setNotch(0);
+    else if (k === 'x') setNotch(-5);
+    else if (k === ' ' || k === 'h') triggerMooHorn();
+  });
+
+  // Init
+  resizeCanvas();
+  updateNotchUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
